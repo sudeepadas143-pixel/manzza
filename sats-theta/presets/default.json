@@ -4,6 +4,7 @@
   "duration_min": 30.0,
   "chunk_s": 10.0,
   "carrier_hz": 250.0,
+  "carrier_start_hz": null,
   "start_beat_hz": 10.0,
   "target_beat_hz": 6.0,
   "glide_min": null,

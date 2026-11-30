@@ -173,7 +173,7 @@ def render_raw(cfg: Config, schedule: BeatSchedule, workdir: Path | None = None,
         m = e - s
         t = (s + np.arange(m)) / sr
         fb = schedule(t)
-        phi_l, phi_r, beat = carrier.render(fb)
+        phi_l, phi_r, beat = carrier.render(fb, schedule.carrier(t))
         fade = fade_gain(t, cfg.fade_len_s, t_last)
 
         g_c = amp * pulse_envelope(beat, cfg.carrier_env_depth) * fade

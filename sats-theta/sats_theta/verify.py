@@ -87,6 +87,13 @@ def _spectrum_db(x: np.ndarray, sr: int, zp: int = 8) -> tuple[np.ndarray, np.nd
     return f, 20.0 * np.log10(np.maximum(spec, 1e-300))
 
 
+def carrier_band(cfg: Config, c_lo: float, c_hi: float) -> tuple[float, float]:
+    """Band holding both carriers and their pulse sidebands: centre +/- (beat/2 + beat + 10 Hz),
+    at most +/-50 Hz. Narrow enough that a sub-bass >= 100 Hz below never enters it."""
+    half = min(50.0, max(cfg.start_beat_hz, cfg.target_beat_hz) * 1.5 + 10.0)
+    return max(20.0, c_lo - half), c_hi + half
+
+
 def hold_window(cfg: Config, sched: BeatSchedule, length_s: float) -> tuple[float, float]:
     """A window of up to length_s inside the final hold, clear of the fade-out."""
     a, b = sched.final_hold()
@@ -106,7 +113,7 @@ def check_carrier(read: Reader, n: int, sr: int, cfg: Config, sched: BeatSchedul
     a, b = hold_window(cfg, sched, 20.0)
     x = read(int(a * sr), int(b * sr))
     left_exp, right_exp = cfg.binaural_freqs()
-    lo, hi = cfg.carrier_hz - 50, cfg.carrier_hz + 50
+    lo, hi = carrier_band(cfg, cfg.carrier_hz, cfg.carrier_hz)
     out: dict = {"window_s": [round(a, 2), round(b, 2)], "expected_L_hz": left_exp, "expected_R_hz": right_exp}
     fl, ml = _spectrum_db(x[:, 0], sr)
     fr, mr = _spectrum_db(x[:, 1], sr)
@@ -131,8 +138,6 @@ def check_carrier(read: Reader, n: int, sr: int, cfg: Config, sched: BeatSchedul
 
 def measure_beat_track(read: Reader, n: int, sr: int, cfg: Config, sched: BeatSchedule,
                        block_s: float = 60.0, pad_s: float = 2.0) -> dict:
-    bp = signal.butter(4, [cfg.carrier_hz - 50, cfg.carrier_hz + 50], btype="bandpass",
-                       fs=sr, output="sos")
     win = sr                              # 1 s windows
     dec = 16
     nwin = n // win
@@ -141,6 +146,8 @@ def measure_beat_track(read: Reader, n: int, sr: int, cfg: Config, sched: BeatSc
     per_block = int(block_s) * win
     t_last = (n - 1) / sr
     for s, e in iter_blocks(nwin * win, per_block):
+        cs = sched.carrier(np.array([s / sr, e / sr]))
+        bp = signal.butter(4, carrier_band(cfg, cs.min(), cs.max()), btype="bandpass", fs=sr, output="sos")
         x, off = _read_padded(read, n, s, e, pad)
         y = signal.sosfiltfilt(bp, x, axis=0)
         nf = sfft.next_fast_len(len(y))
@@ -225,7 +232,7 @@ def check_envelope(mix: Reader, n: int, sr: int, cfg: Config, sched: BeatSchedul
         out["source"] = ("band-isolated from the file with the seeded noise bed subtracted (no stems found)"
                          if tonal is not None and cfg.use_noise else "band-isolated from the file (no stems found)")
         car, sub = src, src if cfg.use_sub else None
-        car_band = (cfg.carrier_hz - 50, cfg.carrier_hz + 50)
+        car_band = carrier_band(cfg, cfg.carrier_hz, cfg.carrier_hz)
         sub_band = (max(20.0, cfg.sub_hz - 15), cfg.sub_hz + 15)
     ok = True
     for name, rd, ch, band in (("carrier_L", car, 0, car_band), ("carrier_R", car, 1, car_band),

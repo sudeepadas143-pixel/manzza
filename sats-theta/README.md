@@ -100,6 +100,25 @@ kept smooth: a pure sine with a raised-cosine pulse, no square gating and no har
   want more feel, raise it toward `--sub-db 0`, or try `--sub-hz 50`/`55`, which most
   headphones reproduce better. Don't turn up the overall volume instead.
 
+## Low-carrier ("bass") variant
+
+```bash
+sats-theta render --carrier-hz 85.7 --carrier-start-hz 100 --no-sub --out out/sats_6hz_30min_lowbass
+```
+
+This moves the binaural carrier down into the bass range, so the tones themselves give a
+felt throb. The carrier centre glides from 100 Hz (while the beat is 10 Hz) to 85.7 Hz (at
+6 Hz), on the same exponential curve as the beat. The ear tones end at 82.7 Hz left and
+88.7 Hz right. The values come from analysing a reference recording: at the same beat
+rates, its carriers sat at these centres, as pure tones with no pulse or noise. Here the
+phase-locked pulse and the quiet noise bed are kept.
+
+The 45 Hz sub-bass has to be off in this mode. A sub within 100 Hz of the lower carrier, in
+the same ear, beats against it at the difference frequency (about 38 Hz here), which is
+heard as roughness. sats-theta refuses that combination. Verification narrows its carrier
+band to the centre ± (1.5 × beat + 10 Hz), so a sub-bass tone can never be mistaken for the
+carrier.
+
 ## Changing parameters
 
 ```bash
@@ -126,7 +145,8 @@ The last command renders a gapless 6 Hz loop, with no fades.
 | `--target-hz` | 6.0 | clamped to 4-8; warns outside 5-7 |
 | `--start-hz` | 10 | clamped to 4-12 |
 | `--glide-minutes` | 10 if >= 20 min, else duration/3 | shortened if it would leave no final hold |
-| `--carrier-hz` | 250 | clamped to 150-400 |
+| `--carrier-hz` | 250 | centre at the target beat; clamped to 60-400 |
+| `--carrier-start-hz` | = carrier | centre at the start beat; glides with the beat |
 | `--sub-hz` / `--sub-db` | 45 / -3 | 35-60 Hz; <= 0 dB, or <= +6 dB with `--allow-loud-sub` |
 | `--noise-db` | -18 | clamped to -40..-12 |
 | `--lufs` | -23 | -30..-18; -18..-16 is clamped to -18; above -16 is refused |

@@ -34,12 +34,14 @@ class BinauralCarrier:
         self.osc_l = PhaseOscillator(sample_rate)
         self.osc_r = PhaseOscillator(sample_rate)
 
-    def frequencies(self, fb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        return self.carrier_hz - fb / 2.0, self.carrier_hz + fb / 2.0
+    def frequencies(self, fb: np.ndarray, centre=None) -> tuple[np.ndarray, np.ndarray]:
+        c = self.carrier_hz if centre is None else centre
+        return c - fb / 2.0, c + fb / 2.0
 
-    def render(self, fb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Returns (phi_L, phi_R, beat_phase) for one chunk of beat frequencies."""
-        f_l, f_r = self.frequencies(fb)
+    def render(self, fb: np.ndarray, centre=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Returns (phi_L, phi_R, beat_phase) for one chunk of beat frequencies. `centre`
+        (array or None) lets the carrier centre glide; the beat is still exactly fb."""
+        f_l, f_r = self.frequencies(fb, centre)
         phi_l = self.osc_l.phases(f_l)
         phi_r = self.osc_r.phases(f_r)
         return phi_l, phi_r, phi_r - phi_l

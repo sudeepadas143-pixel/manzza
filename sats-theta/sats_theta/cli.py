@@ -29,7 +29,8 @@ def _notice(cfg: Config) -> None:
 def render(
     minutes: Optional[float] = typer.Option(None, help="Duration in minutes [30; 10-90, 1+ for previews]."),
     target_hz: Optional[float] = typer.Option(None, help="Final beat frequency [6.0; clamp 4-8]."),
-    carrier_hz: Optional[float] = typer.Option(None, help="Binaural carrier [250]."),
+    carrier_hz: Optional[float] = typer.Option(None, help="Binaural carrier centre at the target beat [250; 60-400]."),
+    carrier_start_hz: Optional[float] = typer.Option(None, help="Carrier centre at the start beat; glides with the beat [= carrier]."),
     start_hz: Optional[float] = typer.Option(None, help="Starting beat frequency [10]."),
     glide_minutes: Optional[float] = typer.Option(None, help="Glide length [10 if >= 20 min, else duration/3]."),
     sub_hz: Optional[float] = typer.Option(None, help="Sub-bass frequency [45; clamp 35-60]."),
@@ -56,6 +57,7 @@ def render(
         cfg = Config.load(preset) if preset else Config()
         overrides = {
             "duration_min": minutes, "target_beat_hz": target_hz, "carrier_hz": carrier_hz,
+            "carrier_start_hz": carrier_start_hz,
             "start_beat_hz": start_hz, "glide_min": glide_minutes, "sub_hz": sub_hz, "sub_db": sub_db,
             "noise_db": noise_db, "target_lufs": lufs, "format": format, "out": out,
             "loop_minutes": loop_minutes, "seed": seed,

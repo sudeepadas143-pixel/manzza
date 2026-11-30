@@ -29,7 +29,10 @@ INTENDED_MIN_MINUTES = 10.0
 TARGET_CLAMP = (4.0, 8.0)
 TARGET_COMFORT = (5.0, 7.0)
 START_CLAMP = (4.0, 12.0)
-CARRIER_CLAMP = (150.0, 400.0)
+CARRIER_CLAMP = (60.0, 400.0)
+# A sub-bass tone closer than this to the lower carrier, in the same ear, beats against it
+# at the difference frequency (heard as roughness), so the combination is refused.
+MIN_SUB_CARRIER_GAP_HZ = 100.0
 SUB_HZ_CLAMP = (35.0, 60.0)
 SUB_DB_MIN, SUB_DB_SAFE_MAX, SUB_DB_LOUD_MAX = -40.0, 0.0, 6.0
 NOISE_DB_CLAMP = (-40.0, -12.0)
@@ -59,7 +62,8 @@ class Config:
     chunk_s: float = 10.0
 
     # Beat schedule
-    carrier_hz: float = 250.0
+    carrier_hz: float = 250.0              # carrier centre at the target beat (end of the glide)
+    carrier_start_hz: float | None = None  # carrier centre at the start beat; None = constant
     start_beat_hz: float = 10.0
     target_beat_hz: float = 6.0
     glide_min: float | None = None          # None = auto (10 min if duration >= 20 min, else duration/3)
@@ -162,6 +166,17 @@ class Config:
             w(f"target_hz={c.target_beat_hz:g} is outside the 5-7 Hz theta range this track is designed for.")
         c.start_beat_hz = _clamp("start_hz", c.start_beat_hz, *START_CLAMP, w)
         c.carrier_hz = _clamp("carrier_hz", c.carrier_hz, *CARRIER_CLAMP, w)
+        if c.carrier_start_hz is not None:
+            c.carrier_start_hz = _clamp("carrier_start_hz", c.carrier_start_hz, *CARRIER_CLAMP, w)
+            if c.is_loop:
+                c.carrier_start_hz = None      # a loop holds the target, so the carrier is constant
+        if c.use_sub:
+            lowest = min(c.carrier_hz, c.carrier_start_hz or c.carrier_hz) - max(c.start_beat_hz, c.target_beat_hz) / 2
+            if lowest - c.sub_hz < MIN_SUB_CARRIER_GAP_HZ:
+                raise ConfigError(
+                    f"the {c.sub_hz:g} Hz sub-bass would sit {lowest - c.sub_hz:.0f} Hz from the {lowest:.1f} Hz carrier "
+                    f"in the same ear and beat against it (roughness); keep them >= {MIN_SUB_CARRIER_GAP_HZ:g} Hz apart "
+                    "or use --no-sub (a low carrier is itself the bass).")
         c.sub_hz = _clamp("sub_hz", c.sub_hz, *SUB_HZ_CLAMP, w)
 
         if c.sub_db > SUB_DB_SAFE_MAX and not c.allow_loud_sub:
