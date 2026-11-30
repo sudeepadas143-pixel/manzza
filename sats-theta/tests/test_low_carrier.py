@@ -53,3 +53,15 @@ def test_low_carrier_render_verifies(tmp_path):
     assert side["verification"]["passed"]
     assert c["carrier"]["measured_L_hz"] == pytest.approx(82.7, abs=0.05)
     assert c["carrier"]["measured_R_hz"] == pytest.approx(88.7, abs=0.05)
+
+
+def test_pure_two_tone_variant_verifies(tmp_path):
+    """Their style: only the two low tones; no pulse, no sub, no noise."""
+    cfg = low_cfg(duration_min=1.0, use_noise=False, carrier_env_depth=0.0,
+                  out=str(tmp_path / "pure"), format="wav")
+    side = render_to_files(cfg, log=lambda m: None, plots_dir=None, tmp_dir=tmp_path)
+    c = side["verification"]["checks"]
+    assert side["verification"]["passed"]
+    assert c["envelope"]["carrier_L"]["pulse_depth_measured"] <= 0.01
+    assert c["envelope"]["mix"]["pulse_depth_measured"] <= 0.01
+    assert c["beat"]["max_err_hold_hz"] <= 0.05

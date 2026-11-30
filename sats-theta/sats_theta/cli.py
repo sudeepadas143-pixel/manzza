@@ -33,6 +33,7 @@ def render(
     carrier_start_hz: Optional[float] = typer.Option(None, help="Carrier centre at the start beat; glides with the beat [= carrier]."),
     start_hz: Optional[float] = typer.Option(None, help="Starting beat frequency [10]."),
     glide_minutes: Optional[float] = typer.Option(None, help="Glide length [10 if >= 20 min, else duration/3]."),
+    pulse_depth: Optional[float] = typer.Option(None, help="Carrier pulse depth [0.5; 0 = steady tones, max 0.9]."),
     sub_hz: Optional[float] = typer.Option(None, help="Sub-bass frequency [45; clamp 35-60]."),
     sub_db: Optional[float] = typer.Option(None, help="Sub-bass gain re carrier [-3; max 0 without --allow-loud-sub]."),
     noise_db: Optional[float] = typer.Option(None, help="Pink-noise RMS re carrier RMS [-18]."),
@@ -58,6 +59,7 @@ def render(
         overrides = {
             "duration_min": minutes, "target_beat_hz": target_hz, "carrier_hz": carrier_hz,
             "carrier_start_hz": carrier_start_hz,
+            "carrier_env_depth": pulse_depth,
             "start_beat_hz": start_hz, "glide_min": glide_minutes, "sub_hz": sub_hz, "sub_db": sub_db,
             "noise_db": noise_db, "target_lufs": lufs, "format": format, "out": out,
             "loop_minutes": loop_minutes, "seed": seed,

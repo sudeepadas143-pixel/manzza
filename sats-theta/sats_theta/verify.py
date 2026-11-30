@@ -188,6 +188,26 @@ def check_beat(track: dict) -> dict:
 
 # ---------------------------------------------------------------- 3. envelope
 
+FLAT_LIMIT = 0.01            # a pulse-free tone's envelope may vary by at most 1 % peak-to-peak
+
+
+def envelope(read: Reader, n: int, sr: int, a: float, b: float, channel: int,
+             band: tuple[float, float] | None = None, pad_s: float = 2.0) -> np.ndarray:
+    s, e = int(a * sr), int(b * sr)
+    x, off = _read_padded(read, n, s, e, int(pad_s * sr))
+    x = x[:, channel]
+    if band is not None:
+        sos = signal.butter(4, band, btype="bandpass", fs=sr, output="sos")
+        x = signal.sosfiltfilt(sos, x)
+    nf = sfft.next_fast_len(len(x))
+    return np.abs(signal.hilbert(x, N=nf)[: len(x)])[off: off + (e - s)]
+
+
+def _flat_metrics(env: np.ndarray) -> dict:
+    p2p = float((env.max() - env.min()) / max(env.mean(), 1e-12))
+    return {"pulse_depth_measured": round(p2p, 5), "limit": FLAT_LIMIT, "passed": bool(p2p <= FLAT_LIMIT)}
+
+
 def envelope_spectrum(read: Reader, n: int, sr: int, a: float, b: float,
                       channel: int, band: tuple[float, float] | None = None,
                       pad_s: float = 2.0) -> tuple[np.ndarray, np.ndarray]:
@@ -241,11 +261,22 @@ def check_envelope(mix: Reader, n: int, sr: int, cfg: Config, sched: BeatSchedul
             continue
         f, m = envelope_spectrum(rd, n, sr, a, b, ch, band)
         spectra[name] = (f, m)
-        out[name] = _env_metrics(f, m, fb)
+        depth = cfg.carrier_env_depth if name.startswith("carrier") else cfg.sub_env_depth
+        if depth == 0:          # no pulse configured: the tone must be steady instead
+            out[name] = _flat_metrics(envelope(rd, n, sr, a, b, ch, band))
+        else:
+            out[name] = _env_metrics(f, m, fb)
         ok &= out[name]["passed"]
+    pulsing = cfg.carrier_env_depth > 0 or (cfg.use_sub and cfg.sub_env_depth > 0)
     f, m = envelope_spectrum(mix, n, sr, a, b, 0)
     spectra["mix"] = (f, m)
-    out["mix"] = _env_metrics(f, m, fb, rough_band=False)
+    if pulsing:
+        out["mix"] = _env_metrics(f, m, fb, rough_band=False)
+    elif not cfg.use_noise:
+        out["mix"] = _flat_metrics(envelope(mix, n, sr, a, b, 0))
+    else:
+        out["mix"] = {"skipped": "no pulse configured; the noise bed makes the mix envelope irregular",
+                      "passed": True}
     ok &= out["mix"]["passed"]
     out["passed"] = bool(ok)
     return out, spectra
@@ -590,6 +621,11 @@ def format_report(results: dict) -> str:
         for name in ("carrier_L", "carrier_R", "sub", "mix"):
             if name in k:
                 v = k[name]
+                if "pulse_depth_measured" in v:
+                    parts.append(f"{name} steady (no pulse; varies {v['pulse_depth_measured'] * 100:.3f} %)")
+                    continue
+                if "skipped" in v:
+                    continue
                 extra = f", 15-300 Hz {v['max_15_300_db_re_peak']} dB" if "max_15_300_db_re_peak" in v else ""
                 parts.append(f"{name} {v['peak_hz']} Hz{extra}")
         lines.append(f"{mark(k['passed'])}  envelope   " + "; ".join(parts) + f"  [{k['source']}]")
